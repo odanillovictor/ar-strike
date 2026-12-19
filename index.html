@@ -14,7 +14,7 @@
 html,body{height:100%;background:#000;color:var(--ink);font-family:Rajdhani,system-ui,sans-serif;overflow:hidden;touch-action:none}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 video.mirror{transform:scaleX(-1)}
-canvas{position:fixed;inset:0;pointer-events:none}
+canvas{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
 .hidden{display:none!important}
 #hud{position:fixed;inset:0;pointer-events:none;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px)}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
@@ -22,7 +22,6 @@ canvas{position:fixed;inset:0;pointer-events:none}
 #hpbox{width:min(46vw,220px)}
 .bar{height:7px;border-radius:4px;background:rgba(255,255,255,.2);margin-top:4px;overflow:hidden}
 .bar i{display:block;height:100%;width:100%;transition:width .2s,background .2s}
-#shfill{background:var(--blue)}
 #hpfill{background:#34c759}
 #score{text-align:right}
 #score b{color:var(--acc)}
@@ -36,11 +35,6 @@ canvas{position:fixed;inset:0;pointer-events:none}
 #ammo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);font-weight:700;font-size:30px;text-shadow:0 2px 4px #000;white-space:nowrap;z-index:2}
 #ammo span{font-size:18px;opacity:.7}
 #ammo.low{color:var(--red)}
-#gun{position:fixed;right:calc(env(safe-area-inset-right) - min(26vw,150px));bottom:calc(env(safe-area-inset-bottom) - 12px);width:min(100vw,580px);pointer-events:none;transform-origin:78% 70%;transform:rotate(13deg);transition:transform .09s ease-out;filter:drop-shadow(0 10px 14px rgba(0,0,0,.6))}
-#gun.kick{transform:rotate(16.5deg) translate(14px,6px);transition:transform .03s}
-#gun.reload{transform:rotate(-12deg) translate(60px,150px);transition:transform .4s}
-#gun.idle{animation:sway 3.2s ease-in-out infinite}
-@keyframes sway{0%,100%{transform:rotate(13deg) translate(0,0)}50%{transform:rotate(12.4deg) translate(-3px,4px)}}
 .btn{position:fixed;pointer-events:auto;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.35);color:#fff;border-radius:50%;font:700 14px Rajdhani,sans-serif;display:grid;place-items:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
 .btn:active,.btn.on{background:rgba(255,59,48,.55);border-color:#fff}
 #fire{width:96px;height:96px;right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 110px);font-size:18px}
@@ -48,7 +42,6 @@ canvas{position:fixed;inset:0;pointer-events:none}
 #reload{width:62px;height:62px;right:calc(env(safe-area-inset-right) + 124px);bottom:calc(env(safe-area-inset-bottom) + 86px)}
 #flip{width:50px;height:50px;left:calc(env(safe-area-inset-left) + 18px);bottom:calc(env(safe-area-inset-bottom) + 24px);font-size:20px}
 #vign{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,0,0,.75));opacity:0;transition:opacity .4s}
-#vign.sh{background:radial-gradient(ellipse at center,transparent 50%,rgba(47,155,255,.7))}
 .screen{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,#2a0d0b,#050505 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:10}
 .screen h1{font-size:54px;letter-spacing:2px;line-height:1;font-weight:700}
 .screen h1 b{color:var(--red)}
@@ -63,66 +56,22 @@ label.opt input{width:22px;height:22px;accent-color:var(--red)}
 .stats b{display:block;font-size:30px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
 <canvas id="fx"></canvas>
 
 <div id="hud" class="hidden">
   <div class="top">
-    <div class="pill" id="hpbox">VIDA <span id="hpv">100</span> · COLETE <span id="shv">50</span>
-      <div class="bar"><i id="shfill"></i></div>
+    <div class="pill" id="hpbox">VIDA <span id="hpv">100</span>
       <div class="bar"><i id="hpfill"></i></div>
     </div>
     <div class="pill" id="score">RESTAM <b id="rv">15</b><small><span id="kv">0</span> abates · <span id="hv">0</span> HS · <span id="accv">0</span>%</small></div>
   </div>
   <div id="status">Procurando alvos…</div>
   <div id="ammo">30 <span>/ 120</span></div>
-  <svg id="gun" class="idle" viewBox="0 0 600 230" aria-hidden="true">
-    <defs>
-      <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c2702e"/><stop offset=".45" stop-color="#9a4f1d"/><stop offset="1" stop-color="#5e2c0e"/></linearGradient>
-      <linearGradient id="steel" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5b6066"/><stop offset=".35" stop-color="#2d3035"/><stop offset="1" stop-color="#121416"/></linearGradient>
-      <linearGradient id="mag" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#3b3f44"/><stop offset=".5" stop-color="#22252a"/><stop offset="1" stop-color="#101214"/></linearGradient>
-      <pattern id="grain" width="40" height="8" patternUnits="userSpaceOnUse"><path d="M0 4 Q10 1 20 4 T40 4" fill="none" stroke="rgba(60,25,5,.35)" stroke-width="1.2"/></pattern>
-    </defs>
-    <!-- coronha -->
-    <path d="M452 66 L585 74 Q598 75 598 88 L598 142 Q598 150 588 150 L560 148 L470 104 Z" fill="url(#wood)" stroke="#2a1205" stroke-width="2.5"/>
-    <path d="M452 66 L585 74 Q598 75 598 88 L598 142 Q598 150 588 150 L560 148 L470 104 Z" fill="url(#grain)"/>
-    <rect x="586" y="76" width="12" height="74" rx="3" fill="#1a1a1a"/>
-    <circle cx="520" cy="96" r="3" fill="#888" stroke="#222"/>
-    <!-- empunhadura -->
-    <path d="M425 100 L452 100 L480 186 Q482 196 470 198 L452 200 Q444 200 442 192 Z" fill="url(#wood)" stroke="#2a1205" stroke-width="2.5"/>
-    <path d="M425 100 L452 100 L480 186 Q482 196 470 198 L452 200 Q444 200 442 192 Z" fill="url(#grain)"/>
-    <!-- guarda-mato e gatilho -->
-    <path d="M380 100 Q382 132 404 134 L430 134 L430 128 L405 128 Q388 126 388 100 Z" fill="#1c1e21" stroke="#000" stroke-width="1.5"/>
-    <path d="M408 100 Q404 114 410 124" fill="none" stroke="#2c2f33" stroke-width="5" stroke-linecap="round"/>
-    <!-- pente curvo -->
-    <path d="M318 100 L366 100 Q362 150 338 214 L292 204 Q312 152 318 100 Z" fill="url(#mag)" stroke="#000" stroke-width="2.5"/>
-    <path d="M326 112 L358 112 M324 132 L354 134 M318 154 L346 158 M310 176 L338 182 M302 196 L330 202" stroke="rgba(255,255,255,.12)" stroke-width="3"/>
-    <!-- receptor -->
-    <path d="M282 62 L456 62 L456 104 L282 104 Z" fill="url(#steel)" stroke="#000" stroke-width="2.5"/>
-    <path d="M300 62 Q370 48 452 60 L452 66 L300 66 Z" fill="#3a3e43" stroke="#000" stroke-width="2"/>
-    <path d="M330 72 L438 72 L440 80 L330 78 Z" fill="#17191c" stroke="#000" stroke-width="1"/>
-    <rect id="eject" x="368" y="74" width="34" height="10" rx="2" fill="#0a0a0a"/>
-    <rect x="404" y="80" width="26" height="9" rx="3" fill="#6b7076" stroke="#000" stroke-width="1.5"/>
-    <circle cx="300" cy="94" r="3" fill="#777"/><circle cx="440" cy="94" r="3" fill="#777"/>
-    <!-- alça de mira -->
-    <path d="M268 50 L300 50 L304 64 L264 64 Z" fill="#2a2d31" stroke="#000" stroke-width="2"/>
-    <!-- guarda-mão de madeira -->
-    <path d="M168 64 L284 64 L284 80 L168 78 Q160 71 168 64 Z" fill="url(#wood)" stroke="#2a1205" stroke-width="2"/>
-    <path d="M150 80 L284 80 L284 106 L160 106 Q146 104 146 94 Z" fill="url(#wood)" stroke="#2a1205" stroke-width="2.5"/>
-    <path d="M150 80 L284 80 L284 106 L160 106 Q146 104 146 94 Z" fill="url(#grain)"/>
-    <path d="M170 86 L270 86 M168 98 L272 98" stroke="rgba(40,15,0,.4)" stroke-width="2"/>
-    <!-- tubo de gás e cano -->
-    <rect x="120" y="66" width="52" height="10" rx="3" fill="url(#steel)" stroke="#000" stroke-width="1.5"/>
-    <rect x="40" y="82" width="112" height="9" fill="url(#steel)" stroke="#000" stroke-width="1.5"/>
-    <rect x="112" y="64" width="12" height="28" rx="2" fill="#26292d" stroke="#000" stroke-width="1.5"/>
-    <!-- massa de mira -->
-    <path d="M52 82 L60 58 L66 58 L70 82 Z" fill="#26292d" stroke="#000" stroke-width="1.5"/>
-    <!-- freio de boca -->
-    <path d="M8 80 L44 80 L44 93 L8 93 L14 86 Z" fill="#1c1e21" stroke="#000" stroke-width="1.5"/>
-    <circle id="muzzle" cx="6" cy="86.5" r="1" fill="none"/>
-  </svg>
   <div id="feed"></div>
 </div>
 <div id="vign"></div>
@@ -133,7 +82,7 @@ label.opt input{width:22px;height:22px;accent-color:var(--red)}
 
 <div class="screen" id="start">
   <h1>AR<b>STRIKE</b></h1>
-  <p>Battle royale na vida real: cada pessoa na câmera vira inimigo de capacete e colete. Quebre o colete, derrube e finalize. Sobreviva até sobrar só você.</p>
+  <p>Battle royale na vida real: cada pessoa na câmera vira um operador de capacete e colete. Arranque o capacete, destrua o colete, derrube e finalize. Sobreviva até sobrar só você.</p>
   <label class="opt"><input type="checkbox" id="shootback" checked> Inimigos atiram de volta</label>
   <button class="big" id="go" disabled>Carregando…</button>
   <div id="err"></div>
@@ -157,18 +106,18 @@ const $ = id => document.getElementById(id);
 const video = $('cam'), cv = $('fx'), ctx = cv.getContext('2d');
 let W = 0, H = 0, dpr = 1;
 function resize(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr; cv.style.width = W+'px'; cv.style.height = H+'px'; ctx.setTransform(dpr,0,0,dpr,0,0); }
-addEventListener('resize', resize); resize();
+let view = null;
+import('./view3d.js').then(m => { view = m.createView($('gl')); view.resize(W, H, dpr); }).catch(e => console.warn('3D indisponível', e));
+addEventListener('resize', () => { resize(); view?.resize(W, H, dpr); }); resize();
 
 /* ---------- regras ---------- */
 const MAG = 30, FIRE_MS = 100, RELOAD_MS = 2000, PLAYERS = 15;
-const LV = {1:{c:'#a7adb4', n:'Nv.1', sh:50, hr:.2}, 2:{c:'#2f8cff', n:'Nv.2', sh:75, hr:.35}, 3:{c:'#b05cff', n:'Nv.3', sh:100, hr:.5}};
-const rollLv = () => { const r = Math.random(); return r < .45 ? 1 : r < .8 ? 2 : 3; };
 let shake = 0, S, tracks = [], nextId = 1, fx = [], landmarker = null, stream = null, facing = 'environment', running = false, startedAt = 0, lastVT = -1, lastFrame = 0;
 function reset(){
-  S = {hp:100, sh:50, ammo:MAG, reserve:120, kills:0, heads:0, shots:0, hits:0, left:PLAYERS, reloading:false, firing:false, lastShot:0, spread:0, over:false, shootback:$('shootback').checked};
+  S = {hp:100, ammo:MAG, reserve:120, kills:0, heads:0, shots:0, hits:0, left:PLAYERS, reloading:false, firing:false, lastShot:0, spread:0, over:false, shootback:$('shootback').checked};
   tracks = []; fx = []; startedAt = performance.now(); hud();
 }
-function arm(t, now){ t.lv = rollLv(); t.hl = rollLv(); t.shMax = LV[t.lv].sh; t.sh = t.shMax; t.hp = 100; t.state = 'alive'; t.until = 0; t.cry = 0; t.nextAtk = now + 2500 + Math.random()*2000; }
+function arm(t, now){ t.armor = 150; t.helm = 1; t.hp = 100; t.state = 'alive'; t.until = 0; t.cry = 0; t.nextAtk = now + 2500 + Math.random()*2000; }
 
 /* ---------- áudio sintetizado ---------- */
 let ac = null, master = null, verb = null, WN = null;
@@ -306,15 +255,11 @@ function shoot(now){
   if(S.ammo <= 0){ if(now - S.lastShot > 250){ sfx.empty(); S.lastShot = now; } reload(); return; }
   S.ammo--; S.shots++; S.lastShot = now;
   sfx.shot(); navigator.vibrate?.(18);
-  const gun = $('gun'); gun.classList.remove('idle'); gun.classList.add('kick'); clearTimeout(gun._t);
-  setTimeout(()=>gun.classList.remove('kick'), 45); gun._t = setTimeout(()=>gun.classList.add('idle'), 400);
-  const ej = $('eject').getBoundingClientRect();
-  fx.push({k:'case', x:ej.left + ej.width/2, y:ej.top + ej.height/2, vx:2.5 + Math.random()*2.5, vy:-7 - Math.random()*3, sp:(Math.random()-.5)*.6, t:now});
+  view?.fire(now);
   fx.push({k:'light', t:now}); shake = now;
   const a = Math.random()*Math.PI*2, r = S.spread*Math.random();
   const px = W/2 + Math.cos(a)*r, py = H/2 + Math.sin(a)*r;
   S.spread = Math.min(S.spread + 4.5, 42);
-  fx.push({k:'flash', t:now});
   const h = aimTarget(px, py, now);
   if(!h){ fx.push({k:'imp', x:px, y:py, t:now}); finishShot(); return; }
   const t = h.t; S.hits++; t.flash = now; t.cry = now + 1800;
@@ -327,16 +272,16 @@ function shoot(now){
   }
   let dmg;
   if(h.head){
-    dmg = Math.round(140 * (1 - LV[t.hl].hr)); t.hp -= dmg;
-    pop(px, py, `HEADSHOT ${dmg}`, '#ffd60a', now, 22); sfx.head();
+    if(t.helm > 0){ t.helm = 0; dmg = 75; view?.helmetOff(t, now); pop(px, py, 'CAPACETE ARRANCADO', '#ffd60a', now, 20); sfx.shield(); sfx.head(); }
+    else { dmg = 150; pop(px, py, 'HEADSHOT', '#ffd60a', now, 24); sfx.head(); }
+    t.hp -= dmg;
   } else {
     dmg = 26 + (Math.random()*10|0);
-    if(t.sh > 0){
-      const abs = Math.min(t.sh, dmg); t.sh -= abs; dmg -= abs;
-      pop(px, py, `-${abs}`, '#4aa8ff', now); sfx.shield();
-      if(t.sh <= 0){ pop(t.cx, t.box.y0 + 20, 'COLETE QUEBRADO', '#4aa8ff', now, 20); sfx.shieldBreak(); fx.push({k:'shards', x:t.cx, y:(t.box.y0+t.box.y1)/2, t:now}); }
+    if(t.armor > 0){
+      const abs = Math.round(dmg*.5); t.armor -= abs; dmg -= abs; sfx.shield();
+      if(t.armor <= 0){ t.armor = 0; pop(t.cx, t.box.y0 + 20, 'COLETE DESTRUÍDO', '#ffffff', now, 20); sfx.shieldBreak(); fx.push({k:'shards', x:t.cx, y:(t.box.y0+t.box.y1)/2, t:now}); }
     }
-    if(dmg > 0){ t.hp -= dmg; pop(px, py + 22, `-${dmg}`, '#fff', now); sfx.hit(); }
+    t.hp -= dmg; pop(px, py, `-${dmg}`, t.armor > 0 ? '#c9d1d9' : '#fff', now); sfx.hit();
   }
   if(t.hp <= 0){
     t.hp = 0; t.state = 'knocked'; t.kHP = 60; t.until = now + 10000; sfx.sob();
@@ -350,28 +295,26 @@ function eliminate(t, head, now){
   S.kills++; if(head) S.heads++; S.left = Math.max(1, S.left - 1);
   sfx.kill(); sfx.sob();
   feed(`Você <b>✕</b> Inimigo #${t.id}${head ? ' (headshot)' : ''}`);
-  const gotSh = Math.min(100 - S.sh, 25); S.sh += gotSh; S.reserve += 30;
-  setTimeout(()=>{ sfx.loot(); feed(`Loot: <em>+30 munição${gotSh ? ` · +${gotSh} colete` : ''}</em>`); hud(); }, 400);
+  const gotHp = Math.min(100 - S.hp, 25); S.hp += gotHp; S.reserve += 30;
+  setTimeout(()=>{ sfx.loot(); feed(`Loot: <em>+30 munição${gotHp ? ` · +${gotHp} vida` : ''}</em>`); hud(); }, 400);
   if(S.left <= 1) setTimeout(()=>endGame(true), 900);
 }
 function reload(){
   if(S.reloading || S.ammo === MAG || S.reserve === 0) return;
-  S.reloading = true; sfx.reload(); $('gun').classList.remove('idle'); $('gun').classList.add('reload'); hud();
-  setTimeout(()=>{ const n = Math.min(MAG - S.ammo, S.reserve); S.ammo += n; S.reserve -= n; S.reloading = false; $('gun').classList.remove('reload'); $('gun').classList.add('idle'); hud(); }, RELOAD_MS);
+  S.reloading = true; sfx.reload(); view?.reload(performance.now(), RELOAD_MS); hud();
+  setTimeout(()=>{ const n = Math.min(MAG - S.ammo, S.reserve); S.ammo += n; S.reserve -= n; S.reloading = false; hud(); }, RELOAD_MS);
 }
 function damage(d){
-  const toSh = Math.min(S.sh, d); S.sh -= toSh; d -= toSh;
-  S.hp = Math.max(0, S.hp - d);
-  d > 0 ? sfx.hurt() : sfx.shield(); navigator.vibrate?.([40,30,40]);
-  const v = $('vign'); v.classList.toggle('sh', d === 0); v.style.transition = 'none'; v.style.opacity = '1';
+  S.hp = Math.max(0, S.hp - d); sfx.hurt(); navigator.vibrate?.([40,30,40]);
+  const v = $('vign'); v.style.transition = 'none'; v.style.opacity = '1';
   requestAnimationFrame(()=>{ v.style.transition = 'opacity .6s'; v.style.opacity = '0'; });
   hud();
   if(S.hp <= 0) endGame(false);
 }
 function enemyAI(now){
   for(const t of tracks){
-    if(t.state === 'dead'){ if(now > t.until){ arm(t, now); t.nextAtk = now + 3500; feed(`Inimigo #${t.id} voltou com colete ${LV[t.lv].n}`); } continue; }
-    if(t.state === 'knocked'){ if(now > t.until){ t.state = 'alive'; t.hp = 30; t.sh = 0; t.nextAtk = now + 2500; feed(`Inimigo #${t.id} levantou`); } continue; }
+    if(t.state === 'dead'){ if(now > t.until){ arm(t, now); t.nextAtk = now + 3500; feed(`Inimigo #${t.id} voltou equipado`); } continue; }
+    if(t.state === 'knocked'){ if(now > t.until){ t.state = 'alive'; t.hp = 30; t.armor = 0; t.nextAtk = now + 2500; feed(`Inimigo #${t.id} levantou`); } continue; }
     if(!S.shootback || S.over || now - t.seen > 250) continue;
     if(now > t.nextAtk){
       t.nextAtk = now + 2200 + Math.random()*2600; t.muzzle = now;
@@ -381,9 +324,8 @@ function enemyAI(now){
 }
 function feed(html){ const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); setTimeout(()=>d.remove(), 3000); }
 function hud(){
-  $('hpv').textContent = S.hp; $('shv').textContent = S.sh;
+  $('hpv').textContent = S.hp;
   const f = $('hpfill'); f.style.width = S.hp + '%'; f.style.background = S.hp > 50 ? '#34c759' : S.hp > 25 ? '#ffcc00' : '#ff3b30';
-  $('shfill').style.width = S.sh + '%';
   $('rv').textContent = S.left; $('kv').textContent = S.kills; $('hv').textContent = S.heads; $('accv').textContent = S.shots ? Math.round(S.hits/S.shots*100) : 0;
   const a = $('ammo'); a.innerHTML = S.reloading ? 'RECARREGANDO' : `${S.ammo} <span>/ ${S.reserve}</span>`; a.classList.toggle('low', !S.reloading && S.ammo <= 5);
   if(S.ammo === 0 && S.reserve === 0 && !S.reloading){ S.reserve = 90; feed('Munição reabastecida'); }
@@ -406,38 +348,6 @@ function corners(b, col, w){
   ctx.stroke();
 }
 function headAngle(t){ const le = t.P[7], re = t.P[8]; let a = Math.atan2(re.y-le.y, re.x-le.x); if(a > Math.PI/2) a -= Math.PI; if(a < -Math.PI/2) a += Math.PI; return a; }
-function drawVest(t, alpha){
-  const P = t.P, ls = P[11], rs = P[12];
-  if(ls.v < .4 || rs.v < .4) return;
-  let lh = P[23], rh = P[24];
-  const dx = rs.x - ls.x, dy = rs.y - ls.y, len = Math.hypot(dx, dy) || 1;
-  let nx = -dy/len, ny = dx/len; if(ny < 0){ nx = -nx; ny = -ny; }
-  if(lh.v < .4 || rh.v < .4){ lh = {x:ls.x + nx*len*1.3, y:ls.y + ny*len*1.3}; rh = {x:rs.x + nx*len*1.3, y:rs.y + ny*len*1.3}; }
-  const lerp = (a, b, k) => ({x:a.x + (b.x-a.x)*k, y:a.y + (b.y-a.y)*k});
-  const tl = lerp(ls, rs, .06), tr = lerp(rs, ls, .06), bl = lerp(lerp(ls, lh, .78), lerp(rs, rh, .78), .1), br = lerp(lerp(rs, rh, .78), lerp(ls, lh, .78), .1);
-  const col = LV[t.lv].c;
-  ctx.save(); ctx.globalAlpha = alpha;
-  ctx.beginPath(); ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y); ctx.closePath();
-  ctx.fillStyle = col + 'aa'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#111'; ctx.stroke();
-  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 2; ctx.beginPath();
-  for(const k of [.35, .62]){ const a = lerp(tl, bl, k), b = lerp(tr, br, k); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-  const mt = lerp(tl, tr, .5), mb = lerp(bl, br, .5); ctx.moveTo(mt.x, mt.y); ctx.lineTo(mb.x, mb.y); ctx.stroke();
-  const c = lerp(lerp(tl, br, .5), mt, .35);
-  ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(11, len*.14)|0}px Rajdhani`; ctx.textAlign = 'center'; ctx.fillText(LV[t.lv].n, c.x, c.y);
-  ctx.restore();
-}
-function drawHelmet(t){
-  const h = t.head, col = LV[t.hl].c;
-  ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(headAngle(t));
-  const r = h.r * 1.08;
-  ctx.beginPath(); ctx.arc(0, -r*.05, r, Math.PI*1.02, Math.PI*1.98); ctx.closePath();
-  const g = ctx.createLinearGradient(0, -r, 0, 0); g.addColorStop(0, col); g.addColorStop(1, '#222');
-  ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#111'; ctx.stroke();
-  ctx.fillStyle = '#1b1d20'; ctx.fillRect(-r*1.08, -r*.12, r*2.16, r*.16);
-  if(t.hl === 3){ ctx.fillStyle = 'rgba(20,20,20,.75)'; ctx.fillRect(-r*.75, -r*.02, r*1.5, r*.38); }
-  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -r*.05, r*.7, Math.PI*1.2, Math.PI*1.45); ctx.stroke();
-  ctx.restore();
-}
 function drawTears(t, now, heavy){
   const P = t.P, r = t.head.r;
   for(const e of [P[2], P[5]]){
@@ -465,10 +375,9 @@ function bars(t, top){
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, top - 14, bw, 7); ctx.fillStyle = '#ff6b6b'; ctx.fillRect(bx, top - 14, bw*t.kHP/60, 7);
     return top - 14;
   }
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, top - 22, bw, 6); ctx.fillRect(bx, top - 13, bw, 7);
-  ctx.fillStyle = LV[t.lv].c; ctx.fillRect(bx, top - 22, bw*t.sh/t.shMax, 6);
-  ctx.fillStyle = t.hp > 50 ? '#ff3b30' : '#ff9500'; ctx.fillRect(bx, top - 13, bw*t.hp/100, 7);
-  return top - 22;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, top - 13, bw, 7);
+  ctx.fillStyle = t.hp > 50 ? '#ff3b30' : '#ff9500'; ctx.fillRect(bx, top - 13, bw*Math.max(0, t.hp)/100, 7);
+  return top - 13;
 }
 function draw(now){
   ctx.clearRect(0,0,W,H);
@@ -487,8 +396,6 @@ function draw(now){
     if(t.state === 'alive') alive++;
     const knocked = t.state === 'knocked';
     if(now - t.flash < 120){ ctx.fillStyle = 'rgba(255,40,30,.25)'; ctx.fillRect(b.x0, top, b.x1-b.x0, b.y1-top); }
-    if(!knocked && t.sh > 0) drawVest(t, .95);
-    drawHelmet(t);
     if(knocked || now < t.cry) drawTears(t, now, knocked);
     corners({x0:b.x0, x1:b.x1, y0:top, y1:b.y1}, knocked ? '#ff9f0a' : '#ff3b30', 3);
     const ly = bars(t, top);
@@ -504,17 +411,6 @@ function draw(now){
     if(e.k === 'pop'){ ctx.globalAlpha = 1 - p/800; ctx.fillStyle = e.col; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3; ctx.font = `700 ${e.size}px Rajdhani`; ctx.textAlign = 'center'; const y = e.y - 20 - p*.05; ctx.strokeText(e.txt, e.x, y); ctx.fillText(e.txt, e.x, y); ctx.globalAlpha = 1; }
     if(e.k === 'shards'){ ctx.fillStyle = `rgba(74,168,255,${1-p/600})`; for(let i=0;i<12;i++){ const a = i*Math.PI/6, d = p*.18; ctx.fillRect(e.x + Math.cos(a)*d, e.y + Math.sin(a)*d + p*p*.0002, 6, 3); } }
     if(e.k === 'light'){ ctx.fillStyle = `rgba(255,170,70,${.10*(1-p/70)})`; ctx.fillRect(0,0,W,H); }
-    if(e.k === 'case'){ const s = p/16, x = e.x + e.vx*s, y = e.y + e.vy*s + .45*s*s; ctx.save(); ctx.translate(x, y); ctx.rotate(e.sp*s);
-      ctx.fillStyle = '#d9a441'; ctx.fillRect(-7, -2.5, 14, 5); ctx.fillStyle = '#8a5f17'; ctx.fillRect(5, -2.5, 2, 5); ctx.fillStyle = 'rgba(255,240,190,.6)'; ctx.fillRect(-6, -2, 10, 1.2); ctx.restore(); }
-    if(e.k === 'flash'){
-      const m = $('muzzle').getBoundingClientRect(), gx = m.left, gy = m.top, ang = -Math.PI + (13*Math.PI/180), sz = 34 + Math.random()*22;
-      const g = ctx.createRadialGradient(gx,gy,0,gx,gy,sz*1.8); g.addColorStop(0,'rgba(255,250,220,1)'); g.addColorStop(.25,'rgba(255,200,90,.9)'); g.addColorStop(1,'rgba(255,120,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, sz*1.8, 0, 7); ctx.fill();
-      ctx.save(); ctx.translate(gx, gy); ctx.rotate(ang + (Math.random()-.5)*.2); ctx.fillStyle = 'rgba(255,235,170,.95)'; ctx.beginPath();
-      ctx.moveTo(0,-6); ctx.lineTo(sz*2.2, -2); ctx.lineTo(sz*2.6, 0); ctx.lineTo(sz*2.2, 2); ctx.lineTo(0, 6);
-      for(const a of [-.9, .9, -.45, .45]){ ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*sz*1.1, Math.sin(a)*sz*1.1); ctx.lineTo(Math.cos(a+.12)*sz*.4, Math.sin(a+.12)*sz*.4); }
-      ctx.fill(); ctx.restore();
-    }
   }
   const cx = W/2, cy = H/2, gap = 6 + S.spread*.6, len = 10, onT = aimTarget(cx, cy, now);
   const col = onT ? (onT.head ? '#ffd60a' : '#ff3b30') : '#7CFC00';
@@ -540,6 +436,7 @@ function loop(){
   const sk = now - shake < 80 ? (1 - (now - shake)/80) * 4 : 0;
   video.style.transform = (facing === 'user' ? 'scaleX(-1) ' : '') + (sk ? `translate(${(Math.random()-.5)*sk}px,${(Math.random()-.5)*sk}px) scale(1.01)` : '');
   try{ draw(now); }catch(e){}
+  try{ view?.render(tracks, now, dt); }catch(e){}
   requestAnimationFrame(loop);
 }
 
