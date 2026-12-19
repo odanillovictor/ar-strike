@@ -277,7 +277,6 @@ export function createView(canvas, opts = {}){
   }
 
   function render(tracks, now, dt){
-    syncGear(tracks, now);
     const s = dt/1000, k = Math.exp(-s*13);
     recoil *= k; recoilRot *= Math.exp(-s*10); recoilYaw *= Math.exp(-s*8);
     const tt = now/1000;
@@ -305,8 +304,6 @@ export function createView(canvas, opts = {}){
       c.v.y -= 9.8*s*.6; c.m.position.addScaledVector(c.v, s*.35); c.m.rotation.x += c.w.x*s; c.m.rotation.y += c.w.y*s; c.m.rotation.z += c.w.z*s;
     }
     renderer.clear();
-    renderer.render(ascene, ocam);
-    renderer.clearDepth();
     renderer.render(scene, cam);
   }
   return { resize, fire, reload, render, helmetOff };
